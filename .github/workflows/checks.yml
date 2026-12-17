@@ -1,0 +1,47 @@
+name: Checks
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e ".[dev]"
+      - run: pip check
+      - run: ./lint.sh
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install --upgrade pip
+      - run: pip install build
+      - name: Build fresh wheel
+        run: python -m build --wheel
+      - name: Smoke-test fresh wheel install and pip check
+        run: |
+          python -m venv .wheel-smoke-venv
+          .wheel-smoke-venv/bin/pip install --upgrade pip
+          .wheel-smoke-venv/bin/pip install dist/*.whl
+          .wheel-smoke-venv/bin/pip check
+          .wheel-smoke-venv/bin/python -c "import openvax_project_template; print(openvax_project_template.__version__)"
+      - name: Install editable package with dev tools and run pytest
+        run: |
+          pip install -e ".[dev]"
+          pip check
+          ./test.sh -v

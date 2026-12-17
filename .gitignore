@@ -97,5 +97,9 @@ ENV/
 # mkdocs documentation
 /site
 
-# mypy
+# mypy / linters / pytest
 .mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.ty_cache/
+.wheel-smoke-venv/
