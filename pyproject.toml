@@ -1,0 +1,78 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openvax-project-template"
+dynamic = ["version"]
+description = "Modern Python 3.11+ project template and dependency policy for OpenVax packages."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+authors = [
+    { name = "Alex Rubinsteyn", email = "alex@openvax.org" },
+    { name = "OpenVax" },
+]
+keywords = [
+    "bioinformatics",
+    "openvax",
+    "template",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+# Put routinely used runtime dependencies directly in `dependencies` so
+# `pip install <package>` works without extra-name trivia.
+#
+# Coordinated OpenVax scientific stack defaults (add ONLY what the package
+# actually uses; keep serialization/infrastructure packages lightweight):
+#   - Tabular data:              "pandas>=3.0"
+#   - Sequence / structure ops:  "biotite>=1.0"
+#   - Compositional / diversity / distance / ordination / phylogenetics:
+#                                "scikit-bio>=0.6"
+#   - Numeric arrays (when used directly): "numpy>=2.0"
+#
+# See docs/dependency-policy.md for details, including Biotite vs. scikit-bio
+# semantic equivalence requirements and keeping data/model downloads separate
+# from `pip install`.
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/openvax/openvax-project-template"
+Repository = "https://github.com/openvax/openvax-project-template"
+Issues = "https://github.com/openvax/openvax-project-template/issues"
+
+[project.optional-dependencies]
+# Reserve optional extras for developer/documentation tooling or a documented
+# concrete runtime/licensing constraint (for example, optional cloud SDKs,
+# GPU-only backends, or non-free external predictor wrappers).
+dev = [
+    "build>=1.2",
+    "pytest>=8.0",
+    "ruff>=0.8",
+    "ty>=0.0.1a1",
+]
+
+[tool.setuptools.dynamic]
+version = { attr = "openvax_project_template.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["openvax_project_template*"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
