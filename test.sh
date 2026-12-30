@@ -1,14 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "$0")"
 
-if [[ -z "${PYTHON:-}" ]]; then
-  if [[ -n "${VIRTUAL_ENV:-}" && -x "${VIRTUAL_ENV}/bin/python" ]]; then
-    PYTHON="${VIRTUAL_ENV}/bin/python"
-  elif [[ -x ".venv/bin/python" ]]; then
-    PYTHON=".venv/bin/python"
-  else
-    PYTHON="python3"
-  fi
+if [[ -z "${PYTHON:-}" && -x .venv/bin/python ]]; then
+  PYTHON=.venv/bin/python
 fi
-
-"${PYTHON}" -m pytest "$@"
+exec "${PYTHON:-python3}" -m pytest -q "$@"

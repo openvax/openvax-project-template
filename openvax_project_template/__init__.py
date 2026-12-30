@@ -16,6 +16,8 @@
 
 from __future__ import annotations
 
-__version__ = "2.0.0"
+from .lines import count_lines
 
-__all__ = ["__version__"]
+__version__ = "2.1.0"
+
+__all__ = ["__version__", "count_lines"]
