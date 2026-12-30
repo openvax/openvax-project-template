@@ -4,26 +4,35 @@
 
 # openvax-project-template
 
-Template repository and packaging baseline for new OpenVax Python 3.11+ libraries.
+Start an OpenVax Python 3.11+ package with a small library and an optional command line.
+Both examples below count nonblank lines in a UTF-8 file. The default install has no dependencies.
 
-## Installation and First Use
+## Try the example
 
-Install the template package directly from a checkout (editable for local development) or verify a
-fresh wheel build:
+From the checkout, create an environment and a four-line example. The blank line is intentional.
 
 ```bash
-pip install -e ".[dev]"
-./lint.sh
-./test.sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+printf 'oak\n\nwillow\noak\n' > trees.txt
+openvax-project-template count trees.txt
+# 3
+openvax-project-template count trees.txt --min-length 4 --json
+# {"count": 1}
 ```
 
-Import smoke check:
+The same function takes any iterable of text lines.
 
 ```python
-import openvax_project_template
+from openvax_project_template import count_lines
 
-print(openvax_project_template.__version__)
+with open("trees.txt", encoding="utf-8") as lines:
+    print(count_lines(lines, min_length=4))  # 1
 ```
+
+Run `openvax-project-template` for the command index and `openvax-project-template count --help`
+for options. See [usage and error handling](docs/usage.md) and [how to contribute](CONTRIBUTING.md).
 
 ## What This Template Provides
 
@@ -47,28 +56,28 @@ print(openvax_project_template.__version__)
   fresh wheel build and isolated wheel install, `pip check`, and `pytest` across Python 3.11,
   3.12, 3.13, and 3.14.
 
-## Project Layout
+## Project layout
 
-```text
-pyproject.toml                  PEP 621 package metadata, dependencies, Ruff & pytest config
-openvax_project_template/       Importable package with single-source `__version__`
-tests/                          Pytest unit and metadata smoke tests
-docs/dependency-policy.md       Coordinated OpenVax stack, install, and release-order policy
-.github/workflows/checks.yml    Lint + Python 3.11–3.14 wheel-install, `pip check`, and test CI
-lint.sh                         Local Ruff + `ty --error-on-warning` check
-test.sh                         Local pytest runner
-RELEASING.md                    Wheel build, verification, and PyPI release checklist
-```
+| Path | Responsibility |
+| --- | --- |
+| [openvax_project_template/lines.py](openvax_project_template/lines.py) | Public computation and defaults |
+| [openvax_project_template/__init__.py](openvax_project_template/__init__.py) | Public exports and package version |
+| [openvax_project_template/cli.py](openvax_project_template/cli.py) | Argument parsing, file access and presentation |
+| [tests/](tests/) | API, CLI, local fixtures and packaging regression tests |
+| [tools/check_wheel.sh](tools/check_wheel.sh) | Verify an installed artifact outside the source tree |
 
-## Adapting This Template for a New Project
+## Adapt the template
 
-1. Rename `openvax_project_template/` to your package name and update `name`, `description`,
-   `urls`, `[tool.setuptools.dynamic]`, and `[tool.setuptools.packages.find]` in
-   [pyproject.toml](pyproject.toml).
-2. Add only the runtime dependencies your package genuinely uses to `[project].dependencies`,
-   following [docs/dependency-policy.md](docs/dependency-policy.md).
-3. Keep `__version__` in `<your_package>/__init__.py` (or `<your_package>/version.py`) as the
-   single version source referenced by `pyproject.toml`.
-4. Update `lint.sh` and `tests/` for your package name and add scientific semantic regression tests
-   for any domain algorithms.
-5. Follow [RELEASING.md](RELEASING.md) for wheel verification and bottom-up release coordination.
+1. Rename the package directory. Replace `openvax_project_template` (import) and
+   `openvax-project-template` (distribution and command) throughout the checkout, including
+   `pyproject.toml`, `lint.sh`, tests, badges, links and examples. Update the description,
+   authors, classifiers and project URLs. Keep the version in the package initializer.
+2. Remove `tests/test_template_package.py` after trying the starter. It tests the original
+   example by building a renamed copy with and without the command and a deliberately
+   incomplete wheel. Retain the wheel check in CI for your own package.
+3. For a library alone, remove `[project.scripts]`, `cli.py`, `tests/test_cli.py`, the
+   Console classifier, the argcomplete dev dependency and the CLI documentation.
+4. Replace the line counter and its tests with your API and a small fixture. Follow the
+   [dependency policy](docs/dependency-policy.md) when adding requirements.
+5. Update the [project conventions](CONTRIBUTING.md) and run the checks there. Verify your
+   wheel using the [release checklist](RELEASING.md) before sharing it.

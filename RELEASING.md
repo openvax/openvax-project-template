@@ -1,6 +1,6 @@
 # Releasing
 
-Use this checklist when releasing an OpenVax package built from this template.
+Use this checklist for a package built from the starter. Check the [release status](CONTRIBUTING.md#project-conventions) first.
 
 ## 1. Check Dependency Release Order
 
@@ -19,18 +19,20 @@ downstream packages (see [docs/dependency-policy.md](docs/dependency-policy.md#6
    ./test.sh
    ```
 
-3. Build a fresh wheel and sdist, install the wheel into an isolated virtual environment, and run
-   `pip check` plus an import smoke test:
+3. With the development environment active, build the source distribution and a wheel
+   from it in a new directory. Run the same check as CI.
 
    ```bash
-   rm -rf dist/ build/
-   python -m build
-   python -m venv /tmp/release-smoke-venv
-   /tmp/release-smoke-venv/bin/pip install dist/*.whl
-   /tmp/release-smoke-venv/bin/pip check
-   /tmp/release-smoke-venv/bin/python -c "import openvax_project_template; print(openvax_project_template.__version__)"
-   rm -rf /tmp/release-smoke-venv
+   out=$(mktemp -d)
+   python -m build --outdir "$out"
+   ./tools/check_wheel.sh "$out"/*.whl
    ```
+
+   The script accepts one wheel. It installs the wheel and its dependencies into a temporary
+   environment, runs `pip check`, changes directories and uses isolated Python. It verifies
+   the imported file against the distribution's file list, compares versions and exercises
+   each installed console command with `--version` and `--help`. CI does this before installing
+   the editable package. Keep the artifacts in `$out` for the release.
 
 4. Ensure local editable checkouts continue to work (`pip install -e . --no-build-isolation`).
 
@@ -38,8 +40,8 @@ downstream packages (see [docs/dependency-policy.md](docs/dependency-policy.md#6
 
 1. Merge the pull request into the default branch after GitHub Actions checks pass across Python
    3.11–3.14.
-2. Tag the release commit (`vX.Y.Z`) and publish the verified artifacts from `dist/` via GitHub
-   Actions PyPI Trusted Publishing or `twine upload dist/*`.
+2. Tag the release commit (`vX.Y.Z`) and publish the verified artifacts from `$out` via GitHub
+   Actions PyPI Trusted Publishing or `twine upload "$out"/*`.
 
 Note: Modern PEP 621 builds read `README.md` directly as Markdown (`readme = "README.md"` in
 `pyproject.toml`); `pandoc` and `pypandoc` are not needed.

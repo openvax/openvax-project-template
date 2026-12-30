@@ -1,70 +1,79 @@
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
+"""Packaging checks specific to the starter. Remove after adapting the template."""
 
-"""Smoke tests for package metadata, Python 3.11+ baseline, and dependency policy."""
-
-from __future__ import annotations
-
-import re
-import tomllib
+import os
+import subprocess
+import sys
 from pathlib import Path
 
-import openvax_project_template
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_package_exposes_semver_version() -> None:
-    version = openvax_project_template.__version__
-    assert re.fullmatch(r"\d+\.\d+\.\d+", version), f"Unexpected version format: {version!r}"
+def copy_starter(target: Path) -> None:
+    """Rename the distribution, command, imports, scripts and source directory."""
+
+    def renamed(text: str) -> str:
+        return text.replace("openvax_project_template", "field_notes").replace(
+            "openvax-project-template", "field-notes"
+        )
+
+    files = ["LICENSE", "README.md", "pyproject.toml", "lint.sh", "test.sh"]
+    for directory in ("openvax_project_template", "tools", "tests"):
+        files.extend(
+            str(path.relative_to(ROOT))
+            for path in (ROOT / directory).rglob("*")
+            if path.suffix in {".py", ".txt", ".sh"} and path.name != Path(__file__).name
+        )
+    for name in files:
+        source = ROOT / name
+        copy = target / renamed(name)
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.write_text(renamed(source.read_text(encoding="utf-8")), encoding="utf-8")
+        copy.chmod(source.stat().st_mode)
 
 
-def test_pyproject_enforces_python_311_plus_and_simple_installs() -> None:
-    pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    project = pyproject["project"]
-
-    assert project["name"] == "openvax-project-template"
-    assert project["requires-python"] == ">=3.11"
-
-    classifiers = set(project["classifiers"])
-    for minor in ("3.11", "3.12", "3.13", "3.14"):
-        assert f"Programming Language :: Python :: {minor}" in classifiers
-    for legacy in ("2.7", "3.6", "3.7", "3.8", "3.9", "3.10"):
-        assert f"Programming Language :: Python :: {legacy}" not in classifiers
-
-    deps = project["dependencies"]
-    assert isinstance(deps, list)
-    assert all(not dep.lower().startswith("six") for dep in deps)
-
-    # Template itself is lightweight infrastructure: no fragmented runtime extras.
-    extras = project.get("optional-dependencies", {})
-    assert set(extras.keys()) == {"dev"}
-
-
-def test_legacy_packaging_and_ci_files_removed() -> None:
-    for obsolete in (".travis.yml", "setup.py", "setup.cfg", "requirements.txt", "pylintrc"):
-        assert not (REPO_ROOT / obsolete).exists(), f"Obsolete file should be removed: {obsolete}"
+def check_variant(project: Path, *, broken: bool = False) -> None:
+    """Build offline using the dev tools, then exercise the isolated wheel check."""
+    env = dict(os.environ, PYTHON=sys.executable, PIP_NO_INDEX="1")
+    subprocess.run(
+        [sys.executable, "-m", "build", "--wheel", "--no-isolation"],
+        cwd=project,
+        env=env,
+        check=True,
+    )
+    (wheel,) = (project / "dist").glob("*.whl")
+    result = subprocess.run(
+        ["./tools/check_wheel.sh", wheel],
+        cwd=project,
+        env=env,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if broken:
+        assert result.returncode != 0
+        assert "No module named 'field_notes'" in result.stderr, result.stderr
+    else:
+        assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_dependency_policy_documents_coordinated_stack_rules() -> None:
-    policy = (REPO_ROOT / "docs" / "dependency-policy.md").read_text(encoding="utf-8")
-    for expected in (
-        "pandas>=3.0",
-        "Biotite",
-        "scikit-bio",
-        "not\ninterchangeable",
-        "pip check",
-        "datacache",
-        "requires-python = \">=3.11\"",
-        "3.11, 3.12, 3.13",
-    ):
-        assert expected in policy, f"Expected policy clause missing: {expected!r}"
+def test_renamed_package_with_and_without_cli(tmp_path: Path):
+    for variant in ("console", "library"):
+        project = tmp_path / variant
+        copy_starter(project)
+        if variant == "library":
+            (project / "field_notes/cli.py").unlink()
+            (project / "tests/test_cli.py").unlink()
+            metadata = project / "pyproject.toml"
+            before, after = metadata.read_text().split("[project.scripts]")
+            metadata.write_text(before + after[after.index("[project.urls]") :])
+        env = dict(os.environ, PYTHON=sys.executable)
+        for script in ("./lint.sh", "./test.sh"):
+            subprocess.run([script], cwd=project, env=env, check=True)
+        check_variant(project)
+
+
+def test_wheel_missing_the_package_fails_even_with_a_source_checkout(tmp_path: Path):
+    copy_starter(tmp_path)
+    metadata = tmp_path / "pyproject.toml"
+    metadata.write_text(metadata.read_text().replace('["field_notes*"]', '["missing_package*"]'))
+    check_variant(tmp_path, broken=True)
